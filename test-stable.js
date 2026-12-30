@@ -4,6 +4,62 @@ const clone = require('clone')
 const s = JSON.stringify
 const stream = require('stream')
 
+test('preserve an own __proto__ key while sorting', function (assert) {
+  const fixture = JSON.parse('{"z":0,"__proto__":{"z":2,"a":1},"a":3}')
+  const descriptor = Object.getOwnPropertyDescriptor(fixture, '__proto__')
+  assert.equal(fss(fixture), '{"__proto__":{"a":1,"z":2},"a":3,"z":0}')
+  assert.same(Object.getOwnPropertyDescriptor(fixture, '__proto__'), descriptor)
+  assert.equal(Object.getPrototypeOf(fixture), Object.prototype)
+  assert.end()
+})
+
+test('preserve primitive values under an own __proto__ key', function (assert) {
+  const values = [null, 1, 'value']
+  values.forEach(function (value) {
+    const json = '{"__proto__":' + s(value) + '}'
+    assert.equal(fss(JSON.parse(json)), json)
+  })
+  assert.end()
+})
+
+test('preserve __proto__ in objects nested inside arrays', function (assert) {
+  const fixture = JSON.parse('[{"z":0,"__proto__":{"z":2,"a":1}}]')
+  const item = fixture[0]
+  const value = Object.getOwnPropertyDescriptor(item, '__proto__').value
+  assert.equal(fss(fixture), '[{"__proto__":{"a":1,"z":2},"z":0}]')
+  assert.equal(fixture[0], item)
+  assert.equal(Object.getOwnPropertyDescriptor(item, '__proto__').value, value)
+  assert.end()
+})
+
+test('preserve circular markers under an own __proto__ key', function (assert) {
+  const fixture = JSON.parse('{"__proto__":null}')
+  Object.defineProperty(fixture, '__proto__', { value: fixture })
+  assert.equal(fss(fixture), '{"__proto__":"[Circular]"}')
+  assert.equal(Object.getOwnPropertyDescriptor(fixture, '__proto__').value, fixture)
+  assert.equal(Object.getPrototypeOf(fixture), Object.prototype)
+  assert.end()
+})
+
+test('pass own __proto__ keys to the replacer with a normal holder', function (assert) {
+  const fixture = JSON.parse('{"__proto__":1}')
+  let calls = 0
+  let holder
+  const actual = fss(fixture, function (key, value) {
+    if (key === '__proto__') {
+      calls++
+      holder = this
+      return 2
+    }
+    return value
+  })
+  assert.ok(holder && holder.hasOwnProperty('__proto__'))
+  assert.equal(holder && Object.getPrototypeOf(holder), Object.prototype)
+  assert.equal(actual, '{"__proto__":2}')
+  assert.equal(calls, 1)
+  assert.end()
+})
+
 test('circular reference to root', function (assert) {
   const fixture = { name: 'Tywin Lannister' }
   fixture.circle = fixture

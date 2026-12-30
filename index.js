@@ -191,7 +191,16 @@ function deterministicDecirc (val, k, edgeIndex, stack, parent, depth, options) 
       for (i = 0; i < keys.length; i++) {
         var key = keys[i]
         deterministicDecirc(val[key], key, i, stack, val, depth, options)
-        tmp[key] = val[key]
+        if (key === '__proto__') {
+          Object.defineProperty(tmp, key, {
+            value: val[key],
+            enumerable: true,
+            configurable: true,
+            writable: true
+          })
+        } else {
+          tmp[key] = val[key]
+        }
       }
       if (typeof parent !== 'undefined') {
         arr.push([parent, k, val])
